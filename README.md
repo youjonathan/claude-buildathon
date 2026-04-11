@@ -43,4 +43,4 @@ Open http://localhost:8080
 
 ## Team
 
-Built at the Claude@Stanford Buildathon (April 2026) by Jonathan You and Hannah.
+Built at the Claude@Stanford Buildathon (April 2026) by Jonathan You and Hannah Cheng.
