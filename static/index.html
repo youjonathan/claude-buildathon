@@ -11,9 +11,9 @@
 </head>
 <body>
 
-  <!-- Fixed small logo (visible on screens 2-5) -->
+  <!-- Fixed small logo (visible on screens 2-6) -->
   <div id="logo-small" class="logo-small" style="display:none;">
-    <h1>v2</h1>
+    <img src="/img/logo.png" alt="v2">
   </div>
 
   <!-- ============================
@@ -21,7 +21,7 @@
        ============================ -->
   <section id="screen-drop" class="screen active">
     <div class="logo">
-      <h1>v2</h1>
+      <img src="/img/logo.png" alt="v2">
     </div>
     <div class="glass-card">
       <div class="drop-zone-icon">
@@ -37,7 +37,9 @@
         id="folder-path"
         class="folder-input"
         placeholder="/path/to/your/folder"
+        onkeydown="if(event.key==='Enter')scanFolder()"
       >
+      <div id="scan-hint" class="scan-hint" style="display:none;"></div>
       <button id="btn-scan" class="btn-pill btn-primary" onclick="scanFolder()">Select Folder</button>
     </div>
   </section>

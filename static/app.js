@@ -11,6 +11,8 @@ let answers = {};
 let planGroups = [];
 let currentGroupIndex = 0;
 let planItems = [];
+let approvedCount = 0;
+let skippedCount = 0;
 
 // ---- Screen Navigation ----
 function showScreen(screenId) {
@@ -31,7 +33,16 @@ async function scanFolder() {
   const btn = document.getElementById("btn-scan");
   const folderPath = pathInput.value.trim();
 
-  if (!folderPath) return;
+  if (!folderPath) {
+    const hint = document.getElementById("scan-hint");
+    hint.style.display = "block";
+    hint.textContent = "Paste a folder path above first";
+    hint.style.color = "#dc2626";
+    hint.style.fontSize = "0.85rem";
+    hint.style.marginBottom = "0.5rem";
+    pathInput.focus();
+    return;
+  }
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
@@ -106,7 +117,13 @@ async function loadQuestions() {
   showScreen("screen-questions");
 
   const questionText = document.getElementById("question-text");
-  questionText.textContent = "Analyzing your files...";
+  const questionButtons = document.querySelector(".question-buttons");
+  const counter = document.getElementById("question-counter");
+  const header = document.querySelector("#screen-questions .glow-header");
+  questionText.innerHTML = '<div class="loading-indicator"><div class="loading-spinner"></div><span>Analyzing your files...</span></div>';
+  questionButtons.style.display = "none";
+  counter.style.display = "none";
+  header.style.display = "none";
 
   try {
     const res = await fetch("/api/schema/questions", { method: "POST" });
@@ -121,8 +138,14 @@ async function loadQuestions() {
     currentQuestionIndex = 0;
     answers = {};
 
+    // Show header, buttons, and counter now that questions are loaded
+    header.style.display = "block";
+    questionButtons.style.display = "flex";
+    counter.style.display = "block";
+
     if (questions.length === 0) {
       questionText.textContent = "No questions needed — building schema...";
+      questionButtons.style.display = "none";
       await buildSchemaFromAnswers();
       return;
     }
@@ -207,6 +230,8 @@ async function buildSchemaFromAnswers() {
 // ---- Screen 4: Plan Review ----
 async function loadPlan() {
   showScreen("screen-plan");
+  approvedCount = 0;
+  skippedCount = 0;
 
   // Render file chips in left panel
   renderFileChips();
@@ -331,10 +356,13 @@ async function approveGroup() {
     }
   }
 
+  approvedCount += successCount;
   advanceGroup();
 }
 
 function skipGroup() {
+  const group = planGroups[currentGroupIndex];
+  if (group) skippedCount += group.items.length;
   advanceGroup();
 }
 
