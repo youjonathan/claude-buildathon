@@ -4,72 +4,140 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <div class="header-inner">
+
+  <!-- Fixed small logo (visible on screens 2-5) -->
+  <div id="logo-small" class="logo-small" style="display:none;">
+    <h1>v2</h1>
+  </div>
+
+  <!-- ============================
+       Screen 1: Drop Zone
+       ============================ -->
+  <section id="screen-drop" class="screen active">
+    <div class="logo">
       <h1>v2</h1>
-      <div class="mode-toggle">
-        <button id="btn-hands-on" class="mode-btn active" onclick="setMode('hands_on')">Hands-On</button>
-        <button id="btn-hands-off" class="mode-btn" onclick="setMode('hands_off')">Hands-Off</button>
-        <div id="threshold-control" class="threshold-control" style="display:none;">
-          <label for="threshold-slider">Threshold: <span id="threshold-value">75</span>%</label>
-          <input type="range" id="threshold-slider" min="50" max="100" value="75" oninput="updateThreshold(this.value)">
+    </div>
+    <div class="glass-card">
+      <div class="drop-zone-icon">
+        <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M40 12 L40 52 M24 36 L40 52 L56 36" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 40 32)"/>
+          <path d="M16 56 L16 64 Q16 68 20 68 L60 68 Q64 68 64 64 L64 56" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="drop-zone-title">Drag &amp; Drop here</div>
+      <div class="drop-zone-divider">or</div>
+      <input
+        type="text"
+        id="folder-path"
+        class="folder-input"
+        placeholder="/path/to/your/folder"
+      >
+      <button id="btn-scan" class="btn-pill btn-primary" onclick="scanFolder()">Select Folder</button>
+    </div>
+  </section>
+
+  <!-- ============================
+       Screen 2: Scanning
+       ============================ -->
+  <section id="screen-scanning" class="screen">
+    <div class="scanning-text">scanning...</div>
+    <div class="progress-bar-track">
+      <div id="progress-fill" class="progress-bar-fill"></div>
+    </div>
+    <div id="scanning-stats" class="scanning-stats"></div>
+  </section>
+
+  <!-- ============================
+       Screen 3: Schema Questions
+       ============================ -->
+  <section id="screen-questions" class="screen">
+    <div class="question-wrapper">
+      <div class="glow-header">Should we...</div>
+      <div id="question-counter" class="question-counter">1 of 5</div>
+      <div class="question-card">
+        <div class="glass-card">
+          <div id="question-text" class="question-text">Loading question...</div>
+          <div class="question-buttons">
+            <button class="btn-pill btn-primary" onclick="answerQuestion('yes')">Yes</button>
+            <button class="btn-pill btn-secondary" onclick="answerQuestion('no')">No</button>
+          </div>
         </div>
       </div>
     </div>
-  </header>
+  </section>
 
-  <main>
-    <!-- Step 1: Drop Folder -->
-    <section id="step-folder" class="step active">
-      <div class="card">
-        <h2>Select a Folder</h2>
-        <p>Enter the absolute path to the folder you want to organize.</p>
-        <div class="input-row">
-          <input type="text" id="folder-path" placeholder="/path/to/your/folder">
-          <button id="btn-scan" onclick="scanFolder()">Scan</button>
+  <!-- ============================
+       Screen 4: Plan Review (split panel)
+       ============================ -->
+  <section id="screen-plan" class="screen split-layout">
+    <div class="panel-left">
+      <h2>Your Files</h2>
+      <div id="file-chips"></div>
+    </div>
+    <div class="panel-right">
+      <div class="glow-header">Plan Review</div>
+      <div id="plan-group-container" class="plan-group-card">
+        <!-- Populated by JS -->
+      </div>
+      <div id="plan-nav" class="plan-nav"></div>
+    </div>
+  </section>
+
+  <!-- ============================
+       Screen 5: Results Dashboard
+       ============================ -->
+  <section id="screen-results" class="screen">
+    <div class="results-wrapper">
+      <h2 class="glow-header" style="text-align:left;">Results</h2>
+      <div class="results-bar-container">
+        <div id="results-bar" class="results-bar"></div>
+        <span id="results-percent" class="results-percent">0%</span>
+      </div>
+      <ul id="results-stats" class="results-stats">
+        <!-- Populated by JS: storage saved, folders created, duplicates found -->
+      </ul>
+      <button class="btn-pill btn-primary" onclick="showScreen('screen-query')" style="margin-top:2rem;">Continue to Query</button>
+    </div>
+  </section>
+
+  <!-- ============================
+       Screen 6: Query (split panel)
+       ============================ -->
+  <section id="screen-query" class="screen split-layout">
+    <div class="panel-left">
+      <h2>Organise More Files</h2>
+      <div class="drop-zone-mini">
+        <div class="upload-icon">
+          <svg width="32" height="32" viewBox="0 0 48 48" fill="none"><path d="M24 6v28M14 16l10-10 10 10" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 34v4a4 4 0 004 4h24a4 4 0 004-4v-4" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
-        <div id="scan-result" class="scan-result" style="display:none;"></div>
+        <div class="drop-zone-text"><strong>Drag & Drop here</strong></div>
+        <div class="drop-zone-or">or</div>
+        <button class="btn-pill btn-primary btn-small" onclick="addMoreFiles()">Select File</button>
       </div>
-    </section>
-
-    <!-- Step 2: Conversation -->
-    <section id="step-chat" class="step">
-      <div class="card">
-        <h2>Describe Your Organization Preferences</h2>
-        <div id="chat-messages" class="chat-messages"></div>
-        <div class="input-row">
-          <input type="text" id="chat-input" placeholder="Type your answer..." onkeydown="if(event.key==='Enter')sendChat()">
-          <button onclick="sendChat()">Send</button>
+    </div>
+    <div class="panel-right">
+      <div class="glow-header">Ask Me a Question</div>
+      <div class="query-container">
+        <div class="query-input-row">
+          <input
+            type="text"
+            id="query-input"
+            class="query-input"
+            placeholder="Show me everything I haven't opened in 6 months"
+            onkeydown="if(event.key==='Enter')sendQuery()"
+          >
+          <button class="btn-send" onclick="sendQuery()">&#x27A4;</button>
         </div>
-      </div>
-    </section>
-
-    <!-- Step 3: Organization Plan -->
-    <section id="step-plan" class="step">
-      <div class="card">
-        <h2>Organization Plan</h2>
-        <div id="plan-list" class="plan-list"></div>
-        <button id="btn-organize" class="btn-organize" onclick="executePlan()">Organize!</button>
-      </div>
-    </section>
-
-    <!-- Step 4: Results + Query -->
-    <section id="step-results" class="step">
-      <div class="card">
-        <h2>Results</h2>
-        <div id="results-summary" class="results-summary"></div>
-        <h3>Ask about your files</h3>
         <div id="query-messages" class="query-messages"></div>
-        <div class="input-row">
-          <input type="text" id="query-input" placeholder="e.g. Where did my PDFs go?" onkeydown="if(event.key==='Enter')sendQuery()">
-          <button onclick="sendQuery()">Ask</button>
-        </div>
       </div>
-    </section>
-  </main>
+    </div>
+  </section>
 
   <script src="/app.js"></script>
 </body>
