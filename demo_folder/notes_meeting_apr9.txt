@@ -1,0 +1,1 @@
+Meeting notes from CS152 section. Discussed alignment techniques and RLHF. Action items: read Christiano et al. paper by Friday.
