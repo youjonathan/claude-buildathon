@@ -58,7 +58,12 @@ Example:
     )
 
     response_text = message.content[0].text
-    return _parse_plan(response_text)
+    plan = _parse_plan(response_text)
+    if not plan:
+        print(f"[ORGANIZER] Failed to parse plan. Raw response:\n{response_text[:500]}")
+    else:
+        print(f"[ORGANIZER] Successfully parsed {len(plan)} items")
+    return plan
 
 
 def _parse_plan(text: str) -> list[dict]:

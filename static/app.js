@@ -2,6 +2,7 @@
 let currentMode = "hands_on";
 let currentThreshold = 75;
 let planItems = [];
+let autoExecutedCount = 0;
 
 // Step navigation
 function showStep(stepId) {
@@ -55,6 +56,14 @@ async function scanFolder() {
     });
     const data = await res.json();
 
+    if (!res.ok || data.error) {
+      resultDiv.style.display = "block";
+      resultDiv.style.background = "#fef2f2";
+      resultDiv.style.color = "#991b1b";
+      resultDiv.textContent = data.error || "Unknown error";
+      return;
+    }
+
     resultDiv.style.display = "block";
     resultDiv.textContent = `Found ${data.file_count} files. Moving to conversation...`;
 
@@ -75,11 +84,18 @@ async function scanFolder() {
 
 // Step 2: Chat conversation
 async function startConversation() {
+  showLoading("chat-messages", "Analyzing your files...");
   try {
     const res = await fetch("/api/schema/start", { method: "POST" });
     const data = await res.json();
+    hideLoading("chat-messages");
+    if (!res.ok || data.error) {
+      appendChatMessage("assistant", data.error || "Error starting conversation");
+      return;
+    }
     appendChatMessage("assistant", data.message);
   } catch (err) {
+    hideLoading("chat-messages");
     appendChatMessage("assistant", "Error starting conversation: " + err.message);
   }
 }
@@ -91,6 +107,7 @@ async function sendChat() {
 
   appendChatMessage("user", message);
   input.value = "";
+  showLoading("chat-messages", "Thinking...");
 
   try {
     const res = await fetch("/api/schema/chat", {
@@ -100,6 +117,12 @@ async function sendChat() {
     });
     const data = await res.json();
 
+    if (!res.ok || data.error) {
+      appendChatMessage("assistant", data.error || "Error in chat");
+      return;
+    }
+
+    hideLoading("chat-messages");
     appendChatMessage("assistant", data.message);
 
     if (data.schema) {
@@ -107,15 +130,27 @@ async function sendChat() {
       setTimeout(() => loadPlan(), 1200);
     }
   } catch (err) {
+    hideLoading("chat-messages");
     appendChatMessage("assistant", "Error: " + err.message);
   }
+}
+
+function renderMarkdown(text) {
+  // Bold: **text**
+  let html = escapeHtml(text);
+  html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  // Italic: *text*
+  html = html.replace(/\*(.+?)\*/g, "<em>$1</em>");
+  // Newlines
+  html = html.replace(/\n/g, "<br>");
+  return html;
 }
 
 function appendChatMessage(role, text) {
   const container = document.getElementById("chat-messages");
   const div = document.createElement("div");
   div.className = "chat-msg " + role;
-  div.textContent = text;
+  div.innerHTML = renderMarkdown(text);
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
 }
@@ -123,10 +158,17 @@ function appendChatMessage(role, text) {
 // Step 3: Organization plan
 async function loadPlan() {
   showStep("step-plan");
+  autoExecutedCount = 0;
+  showLoading("plan-list", "Generating organization plan for your files...");
 
   try {
     const res = await fetch("/api/organize", { method: "POST" });
     const data = await res.json();
+    if (!res.ok || data.error) {
+      document.getElementById("plan-list").innerHTML =
+        `<p style="color:#991b1b;">${escapeHtml(data.error || "Error loading plan")}</p>`;
+      return;
+    }
     planItems = data.plan;
     renderPlan(planItems);
   } catch (err) {
@@ -173,17 +215,29 @@ async function approveItem(index) {
   const item = document.querySelector(`.plan-item[data-index="${index}"]`);
   if (!item || item.classList.contains("approved") || item.classList.contains("rejected")) return;
 
+  const action = planItems[index];
+  if (!action) {
+    alert("Action not found");
+    return;
+  }
+
   try {
     const res = await fetch("/api/execute/single", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ index }),
+      body: JSON.stringify({ action: { source: action.source, destination: action.destination } }),
     });
     const data = await res.json();
 
+    if (!res.ok || data.error) {
+      alert(data.error || "Error executing action");
+      return;
+    }
+
     item.classList.add("approved");
+    const badge = item.querySelector(".confidence-badge");
     const right = item.querySelector(".plan-right");
-    right.innerHTML = `<span class="confidence-badge ${right.querySelector(".confidence-badge").className.split(" ").pop()}">${planItems[index].confidence || 0}%</span><span class="plan-status">Done</span>`;
+    right.innerHTML = `<span class="${badge.className}">${badge.textContent}</span><span class="plan-status">Done</span>`;
 
     checkAllResolved();
   } catch (err) {
@@ -229,6 +283,9 @@ async function executePlan() {
     const res = await fetch("/api/execute/auto", { method: "POST" });
     const data = await res.json();
 
+    // Track auto-executed count for results summary
+    autoExecutedCount = (data.auto_executed || []).filter(a => a.status === "completed").length;
+
     // Mark auto-executed items
     if (data.auto_executed) {
       data.auto_executed.forEach((item) => {
@@ -249,13 +306,16 @@ async function executePlan() {
       btn.textContent = "Review remaining items";
       btn.disabled = false;
 
+      // Replace planItems with needs_review so approveItem can access them by index
+      planItems = data.needs_review;
+
       // Clear and re-render only needs_review items
       const list = document.getElementById("plan-list");
       list.innerHTML = "";
       data.needs_review.forEach((item, i) => {
         const div = document.createElement("div");
         div.className = "plan-item";
-        div.dataset.index = item.index !== undefined ? item.index : i;
+        div.dataset.index = i;
 
         const confidence = item.confidence || 0;
         let confClass = "confidence-low";
@@ -295,13 +355,14 @@ function showResults() {
   showStep("step-results");
 
   const summary = document.getElementById("results-summary");
-  const approved = document.querySelectorAll(".plan-item.approved").length;
+  const manualApproved = document.querySelectorAll(".plan-item.approved").length;
   const rejected = document.querySelectorAll(".plan-item.rejected").length;
-  const total = document.querySelectorAll(".plan-item").length;
+  const totalMoved = autoExecutedCount + manualApproved;
+  const total = autoExecutedCount + manualApproved + rejected;
 
   summary.innerHTML = `
     <strong>Organization complete!</strong><br>
-    ${approved} file(s) moved &middot; ${rejected} skipped &middot; ${total} total items
+    ${totalMoved} file(s) moved &middot; ${rejected} skipped &middot; ${total} total items
   `;
 }
 
@@ -327,6 +388,14 @@ async function sendQuery() {
     });
     const data = await res.json();
 
+    if (!res.ok || data.error) {
+      const eDiv = document.createElement("div");
+      eDiv.className = "query-answer";
+      eDiv.textContent = data.error || "Error processing query";
+      container.appendChild(eDiv);
+      return;
+    }
+
     const aDiv = document.createElement("div");
     aDiv.className = "query-answer";
     aDiv.textContent = data.answer || JSON.stringify(data);
@@ -335,7 +404,13 @@ async function sendQuery() {
     if (data.actions && data.actions.length > 0) {
       const actDiv = document.createElement("div");
       actDiv.className = "query-answer";
-      actDiv.textContent = `Actions taken: ${data.actions.length} operation(s)`;
+      actDiv.innerHTML = `<strong>Suggested actions (${data.actions.length}):</strong> ` +
+        `<button onclick="executeAllQueryActions(this)" style="margin-bottom:0.5rem;">Execute All</button><br>` +
+        data.actions.map((a, i) =>
+          `${escapeHtml(a.source)} &rarr; ${escapeHtml(a.destination)} ` +
+          `<button onclick="executeQueryAction(${i})">Execute</button>`
+        ).join("<br>");
+      actDiv.dataset.actions = JSON.stringify(data.actions);
       container.appendChild(actDiv);
     }
 
@@ -346,6 +421,94 @@ async function sendQuery() {
     eDiv.textContent = "Error: " + err.message;
     container.appendChild(eDiv);
   }
+}
+
+// Execute a single action from a query result
+async function executeQueryAction(index) {
+  // Find the action data from the DOM element that triggered this
+  const containers = document.querySelectorAll("[data-actions]");
+  const lastContainer = containers[containers.length - 1];
+  if (!lastContainer) return;
+
+  const actions = JSON.parse(lastContainer.dataset.actions);
+  const action = actions[index];
+  if (!action) return;
+
+  try {
+    // Add the action to the plan temporarily so execute/single can use it
+    const res = await fetch("/api/execute/single", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+
+    const container = document.getElementById("query-messages");
+    const div = document.createElement("div");
+    div.className = "query-answer";
+    div.textContent = data.error
+      ? `Error: ${data.error}`
+      : `Moved: ${action.source} → ${action.destination}`;
+    container.appendChild(div);
+  } catch (err) {
+    alert("Error executing action: " + err.message);
+  }
+}
+
+// Execute all actions from a query result
+async function executeAllQueryActions(btn) {
+  const actDiv = btn.closest("[data-actions]");
+  if (!actDiv) return;
+
+  const actions = JSON.parse(actDiv.dataset.actions);
+  btn.disabled = true;
+  btn.textContent = "Executing...";
+
+  const container = document.getElementById("query-messages");
+  let success = 0;
+  let errors = 0;
+
+  for (const action of actions) {
+    try {
+      const res = await fetch("/api/execute/single", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: { source: action.source, destination: action.destination } }),
+      });
+      const data = await res.json();
+      if (data.error) {
+        errors++;
+      } else {
+        success++;
+      }
+    } catch {
+      errors++;
+    }
+  }
+
+  const div = document.createElement("div");
+  div.className = "query-answer";
+  div.textContent = `Done! ${success} file(s) moved` + (errors > 0 ? `, ${errors} error(s)` : "");
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+
+  btn.textContent = "Done";
+}
+
+// Loading indicators
+function showLoading(containerId, message) {
+  const container = document.getElementById(containerId);
+  const loader = document.createElement("div");
+  loader.className = "loading-indicator";
+  loader.innerHTML = `<div class="loading-spinner"></div><span>${message}</span>`;
+  container.appendChild(loader);
+  container.scrollTop = container.scrollHeight;
+}
+
+function hideLoading(containerId) {
+  const container = document.getElementById(containerId);
+  const loader = container.querySelector(".loading-indicator");
+  if (loader) loader.remove();
 }
 
 // Utility

@@ -1,3 +1,4 @@
 flask
 anthropic
 watchdog
+python-dotenv

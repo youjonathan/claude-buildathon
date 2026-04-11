@@ -1,4 +1,6 @@
 import os
+from dotenv import load_dotenv
+load_dotenv(override=True)
 from flask import Flask, request, jsonify, send_from_directory
 from state import state
 from indexer import index_folder
@@ -32,6 +34,7 @@ def index_files():
     folder_path = data.get("folder_path")
     if not folder_path or not os.path.isdir(folder_path):
         return jsonify({"error": "Invalid folder path"}), 400
+    folder_path = os.path.realpath(folder_path)
     state.folder_path = folder_path
     state.index = index_folder(folder_path)
     return jsonify({"file_count": len(state.index), "files": state.index})
@@ -50,6 +53,8 @@ def start_schema():
 def schema_chat():
     data = request.json
     user_message = data.get("message", "")
+    if len(user_message) > 10000:
+        return jsonify({"error": "Message too long (max 10,000 characters)"}), 400
     response_text, schema = continue_conversation(state.conversation, user_message)
     if schema:
         state.schema = schema
@@ -77,17 +82,29 @@ def set_mode():
 @app.route("/api/execute/single", methods=["POST"])
 def execute_single():
     data = request.json
+    # Support direct action dict (from query results) or plan index
+    if "action" in data:
+        action = data["action"]
+        if not isinstance(action, dict) or "source" not in action or "destination" not in action:
+            return jsonify({"error": "Invalid action"}), 400
+        result = execute_action(action, state.folder_path)
+        state.index = index_folder(state.folder_path)
+        return jsonify(result)
     action_index = data.get("index", 0)
-    if action_index >= len(state.plan):
-        return jsonify({"error": "No more actions"}), 400
+    if not isinstance(action_index, int) or action_index < 0 or action_index >= len(state.plan):
+        return jsonify({"error": "Invalid action index"}), 400
     action = state.plan[action_index]
     result = execute_action(action, state.folder_path)
+    # Re-index so query engine sees current file locations
+    state.index = index_folder(state.folder_path)
     return jsonify(result)
 
 
 @app.route("/api/execute/auto", methods=["POST"])
 def execute_auto():
     result = execute_hands_off(state.plan, state.folder_path, state.confidence_threshold)
+    # Re-index so query engine sees current file locations
+    state.index = index_folder(state.folder_path)
     return jsonify(result)
 
 
@@ -104,14 +121,9 @@ def handle_query():
     if not state.schema or not state.index:
         return jsonify({"error": "Index and schema required first"}), 400
     result = query(question, state.index, state.schema)
-    if result.get("actions"):
-        executed = []
-        for action in result["actions"]:
-            res = execute_action(action, state.folder_path)
-            executed.append(res)
-        result["executed"] = executed
+    # Don't auto-execute — return actions for the frontend to display with Execute buttons
     return jsonify(result)
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=8080)
+    app.run(debug=True, port=8080, use_reloader=False)
