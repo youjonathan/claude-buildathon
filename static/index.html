@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>File Organizer AI</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1>File Organizer AI</h1>
+      <div class="mode-toggle">
+        <button id="btn-hands-on" class="mode-btn active" onclick="setMode('hands_on')">Hands-On</button>
+        <button id="btn-hands-off" class="mode-btn" onclick="setMode('hands_off')">Hands-Off</button>
+        <div id="threshold-control" class="threshold-control" style="display:none;">
+          <label for="threshold-slider">Threshold: <span id="threshold-value">75</span>%</label>
+          <input type="range" id="threshold-slider" min="50" max="100" value="75" oninput="updateThreshold(this.value)">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Step 1: Drop Folder -->
+    <section id="step-folder" class="step active">
+      <div class="card">
+        <h2>Select a Folder</h2>
+        <p>Enter the absolute path to the folder you want to organize.</p>
+        <div class="input-row">
+          <input type="text" id="folder-path" placeholder="/path/to/your/folder">
+          <button id="btn-scan" onclick="scanFolder()">Scan</button>
+        </div>
+        <div id="scan-result" class="scan-result" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- Step 2: Conversation -->
+    <section id="step-chat" class="step">
+      <div class="card">
+        <h2>Describe Your Organization Preferences</h2>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="input-row">
+          <input type="text" id="chat-input" placeholder="Type your answer..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: Organization Plan -->
+    <section id="step-plan" class="step">
+      <div class="card">
+        <h2>Organization Plan</h2>
+        <div id="plan-list" class="plan-list"></div>
+        <button id="btn-organize" class="btn-organize" onclick="executePlan()">Organize!</button>
+      </div>
+    </section>
+
+    <!-- Step 4: Results + Query -->
+    <section id="step-results" class="step">
+      <div class="card">
+        <h2>Results</h2>
+        <div id="results-summary" class="results-summary"></div>
+        <h3>Ask about your files</h3>
+        <div id="query-messages" class="query-messages"></div>
+        <div class="input-row">
+          <input type="text" id="query-input" placeholder="e.g. Where did my PDFs go?" onkeydown="if(event.key==='Enter')sendQuery()">
+          <button onclick="sendQuery()">Ask</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
