@@ -2,7 +2,20 @@
 
 ## Overview
 
-Implement Hannah's Canva mockup across 4 parallel agent tasks. The redesign changes both visual design (blue gradient, frosted glass, glowing text) AND the UX flow (structured yes/no questions instead of free-form chat, grouped plan review, file tree).
+Implement Hannah's final Canva mockup across 4 parallel agent tasks. The redesign changes both visual design (blue gradient, frosted glass, glowing text) AND the UX flow (structured yes/no questions instead of free-form chat, grouped plan review, results dashboard, query with drag & drop for more files).
+
+### Screens (from final PNGs 3-11):
+1. **Drop Zone (5.png):** v2 logo centered with glow, frosted card with upload icon, "Drag & Drop here or Select File"
+2. **Scanning (6.png):** v2 logo, "scanning..." glowing text, light blue progress bar, stats like "32 duplicates found"
+3. **Schema Questions (7.png, 8.png):** "Should we..." glowing header, "1 of 5" counter, frosted card with question text, dark navy "Yes" and lighter "No" pill buttons
+4. **Plan Review (9.png):** Split panel. Left: "Your Files" with file name chips. Right: "Plan Review" header, "2 of 7" counter, action card with "Move Files to 'CS146'?" + description + "Approve" (dark) and "Skip for Now" (lighter) pill buttons
+5. **Results (10.png) — NEW:** "Results" header, progress/completion bar with percentage (e.g. "65%"), bullet stats: "You saved 17% of storage", "Files are organized into 5 folders", "57 duplicate files identified"
+6. **Query (11.png) — CHANGED:** Split panel. Left: "Organise More Files" with drag & drop zone (NOT a file tree). Right: "Ask Me a Question" glowing header, query input with example "Show me everything I haven't opened in 6 months", circle send button
+
+### Key differences from earlier draft:
+- Plan Review buttons are "Approve" and "Skip for Now" (not "Reject")
+- NEW Results screen with stats dashboard between Plan Review and Query
+- Query left panel is a drag & drop zone for adding more files, NOT a file tree
 
 **Branch:** `full-redesign`
 
@@ -510,6 +523,79 @@ body {
   font-size: 0.9em;
 }
 
+/* Results dashboard */
+.results-wrapper {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.results-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.results-bar {
+  flex: 1;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  transition: width 1.5s ease-out;
+  background-image: linear-gradient(90deg, rgba(255,255,255,0.6), rgba(255,255,255,0.8));
+  background-size: 0% 100%;
+  background-repeat: no-repeat;
+}
+
+.results-percent {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.results-stats {
+  list-style: disc;
+  padding-left: 1.5rem;
+  font-size: 1.1rem;
+  line-height: 2;
+  color: #fff;
+}
+
+/* Mini drop zone for query screen */
+.drop-zone-mini {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  padding: 2rem;
+  text-align: center;
+  color: #1e293b;
+}
+
+.drop-zone-mini .upload-icon { margin-bottom: 0.5rem; }
+.drop-zone-mini .drop-zone-text { font-size: 1rem; font-weight: 700; color: #1e293b; }
+.drop-zone-mini .drop-zone-or { font-size: 0.85rem; color: #64748b; margin: 0.25rem 0; }
+.btn-small { padding: 0.4rem 1.2rem; font-size: 0.85rem; }
+
+/* Send button (circle arrow) */
+.btn-send {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #1e293b;
+  background: transparent;
+  color: #1e293b;
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.btn-send:hover {
+  background: rgba(30, 41, 59, 0.1);
+}
+
 /* Query interface */
 .query-container {
   width: 100%;
@@ -762,12 +848,36 @@ body {
   </section>
 
   <!-- ============================
-       Screen 5: Query (split panel)
+       Screen 5: Results Dashboard
+       ============================ -->
+  <section id="screen-results" class="screen">
+    <div class="results-wrapper">
+      <h2 class="glow-header" style="text-align:left;">Results</h2>
+      <div class="results-bar-container">
+        <div id="results-bar" class="results-bar"></div>
+        <span id="results-percent" class="results-percent">0%</span>
+      </div>
+      <ul id="results-stats" class="results-stats">
+        <!-- Populated by JS: storage saved, folders created, duplicates found -->
+      </ul>
+      <button class="btn-pill btn-primary" onclick="showScreen('screen-query')" style="margin-top:2rem;">Continue to Query</button>
+    </div>
+  </section>
+
+  <!-- ============================
+       Screen 6: Query (split panel)
        ============================ -->
   <section id="screen-query" class="screen split-layout">
     <div class="panel-left">
-      <h2>Your Files</h2>
-      <div id="file-tree" class="file-tree"></div>
+      <h2>Organise More Files</h2>
+      <div class="drop-zone-mini">
+        <div class="upload-icon">
+          <svg width="32" height="32" viewBox="0 0 48 48" fill="none"><path d="M24 6v28M14 16l10-10 10 10" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 34v4a4 4 0 004 4h24a4 4 0 004-4v-4" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="drop-zone-text"><strong>Drag & Drop here</strong></div>
+        <div class="drop-zone-or">or</div>
+        <button class="btn-pill btn-primary btn-small" onclick="addMoreFiles()">Select File</button>
+      </div>
     </div>
     <div class="panel-right">
       <div class="glow-header">Ask Me a Question</div>
@@ -777,10 +887,10 @@ body {
             type="text"
             id="query-input"
             class="query-input"
-            placeholder="e.g. Where did my PDFs go?"
+            placeholder="Show me everything I haven't opened in 6 months"
             onkeydown="if(event.key==='Enter')sendQuery()"
           >
-          <button class="btn-pill btn-primary" onclick="sendQuery()">Ask</button>
+          <button class="btn-send" onclick="sendQuery()">&#x27A4;</button>
         </div>
         <div id="query-messages" class="query-messages"></div>
       </div>
@@ -805,7 +915,7 @@ body {
 ```javascript
 // =============================================================
 // v2 — Full Redesign App Logic
-// Flow: Drop Zone → Scanning → Questions → Plan Review → Query
+// Flow: Drop Zone → Scanning → Questions → Plan Review → Results → Query
 // =============================================================
 
 // ---- State ----
@@ -1097,7 +1207,7 @@ function renderPlanGroup() {
       <ul class="plan-group-files">${filesHtml}</ul>
       <div class="plan-group-actions">
         <button class="btn-pill btn-primary" onclick="approveGroup()">Approve</button>
-        <button class="btn-pill btn-secondary" onclick="skipGroup()">Skip</button>
+        <button class="btn-pill btn-secondary" onclick="skipGroup()">Skip for Now</button>
       </div>
     </div>
   `;
@@ -1148,8 +1258,40 @@ function advanceGroup() {
   if (currentGroupIndex < planGroups.length) {
     renderPlanGroup();
   } else {
-    transitionToQuery();
+    transitionToResults();
   }
+}
+
+// ---- Screen 5: Results Dashboard ----
+function transitionToResults() {
+  showScreen("screen-results");
+
+  // Calculate stats from action log
+  const totalFiles = fileIndex.length;
+  const movedCount = approvedCount;  // tracked during plan review
+  const percentage = totalFiles > 0 ? Math.round((movedCount / totalFiles) * 100) : 0;
+
+  // Count unique destination folders
+  const folders = new Set();
+  planGroups.forEach((g) => folders.add(g.destination));
+
+  // Animate progress bar
+  const bar = document.getElementById("results-bar");
+  const pct = document.getElementById("results-percent");
+  bar.style.width = "0%";
+  pct.textContent = "0%";
+  setTimeout(() => {
+    bar.style.width = percentage + "%";
+    pct.textContent = percentage + "%";
+  }, 100);
+
+  // Populate stats
+  const stats = document.getElementById("results-stats");
+  stats.innerHTML = `
+    <li>Files are organized into <strong>${folders.size} folders</strong></li>
+    <li><strong>${movedCount} files</strong> moved successfully</li>
+    <li><strong>${totalFiles - movedCount} files</strong> skipped for review</li>
+  `;
 }
 
 function renderFileChips() {
