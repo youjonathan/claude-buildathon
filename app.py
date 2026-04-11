@@ -4,7 +4,7 @@ load_dotenv(override=True)
 from flask import Flask, request, jsonify, send_from_directory
 from state import state
 from indexer import index_folder
-from schema_builder import start_conversation, continue_conversation
+from schema_builder import start_conversation, continue_conversation, generate_questions, build_schema_from_answers
 from organizer import generate_plan
 from executor import execute_action, execute_hands_off, undo_last
 from query_engine import query
@@ -123,6 +123,47 @@ def handle_query():
     result = query(question, state.index, state.schema)
     # Don't auto-execute — return actions for the frontend to display with Execute buttons
     return jsonify(result)
+
+
+@app.route("/api/schema/questions", methods=["POST"])
+def schema_questions():
+    """Generate yes/no questions based on the file index."""
+    if not state.index:
+        return jsonify({"error": "Index files first"}), 400
+    questions = generate_questions(state.index)
+    state.questions = questions
+    state.qa_pairs = []
+    return jsonify({"questions": questions})
+
+
+@app.route("/api/schema/answer", methods=["POST"])
+def schema_answer():
+    """Accept an answer to a schema question. Returns schema after the last answer."""
+    data = request.json
+    question_index = data.get("question_index", -1)
+    answer = data.get("answer", "")
+
+    # Special case: question_index == -1 means "build schema now"
+    if question_index == -1:
+        schema = build_schema_from_answers(state.index, state.qa_pairs)
+        state.schema = schema
+        return jsonify({"schema": schema})
+
+    # Record the answer
+    if 0 <= question_index < len(state.questions):
+        state.qa_pairs.append({
+            "question": state.questions[question_index],
+            "answer": answer,
+        })
+
+    # If this was the last question, build the schema
+    if question_index >= len(state.questions) - 1:
+        schema = build_schema_from_answers(state.index, state.qa_pairs)
+        state.schema = schema
+        return jsonify({"schema": schema})
+
+    # More questions remain
+    return jsonify({"schema": None, "next_question": question_index + 1})
 
 
 if __name__ == "__main__":
